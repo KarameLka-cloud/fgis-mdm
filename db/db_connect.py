@@ -2,32 +2,44 @@ import os
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 import pandas as pd
+from sql_queries import queries_office_type_dict
 
 load_dotenv()
 
-# Параметры подключения к базе данных
 DB_USER = os.getenv('DB_USER')
 DB_PASSWORD = os.getenv('DB_PASSWORD')
 DB_HOST = os.getenv('DB_HOST')
 DB_PORT = os.getenv('DB_PORT')
 DB_NAME = os.getenv('DB_NAME')
 
-# Формируем строку подключения
 DATABASE_URL = f'postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}'
 
-# Создаем движок SQLAlchemy
 engine = create_engine(DATABASE_URL)
 
-# def execute_query():
-"""Выполнение SQL запроса и вывод результатов"""
-query = text("""
-    SELECT fgismdm_id, "name", office_type 
-    FROM dbt_public.dim_mfc_offices
-    WHERE fgismdm_id IS NOT NULL
-    AND office_type = 'МФЦ'
-""")
+def get_user_choice_type_office():
+    print("\nВыберите тип офиса:")
+    print("1 - МФЦ")
+    print("2 - ТОСП")
+    
+    while True:
+        try:
+            choice = int(input("Введите номер (1 или 2): "))
+            if choice in [1, 2]:
+                return choice
+            else:
+                print("Пожалуйста, введите 1 или 2")
+        except ValueError:
+            print("Пожалуйста, введите число")
+
 
 try:
+    user_choice = get_user_choice()
+    
+    if user_choice == 1:
+        query = queries_office_type_dict['mfc']
+    elif user_choice == 2:
+        query = queries_office_type_dict['urm']
+
     with engine.connect() as conn:
         result = conn.execute(query)
         rows = result.fetchall()
@@ -36,10 +48,9 @@ try:
 
         office_id_list = []
         
-        # Выводим результаты
         for row in rows:
-            # print(f"ID: {row[0]}, Название: {row[1]}, Тип: {row[2]}")
-            office_id_list.append(row[0])
+            print(f"ID: {row[0]}, Название: {row[1]}, Тип: {row[2]}")
+            # office_id_list.append(row[0])
 
         print(office_id_list)
         
