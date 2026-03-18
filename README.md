@@ -21,17 +21,17 @@
     Для Linux/macOS:
 
     ```bash
-    `source .venv/bin/activate`
+    source .venv/bin/activate
     ```
 
     Для Windows:
 
     ```bash
-    `.venv/Scripts/activate.bat` или `.venv/Scripts/Activate.ps1`
+    .venv/Scripts/activate.bat` или `.venv/Scripts/Activate.ps1
     ```
 
 3. Установка пакетов
 
     ```bash
-    `pip install python-dotenv openpyxl xlrd pandas psycopg2-binary sqlalchemy`
+    pip install python-dotenv openpyxl xlrd pandas psycopg2-binary sqlalchemy
     ```

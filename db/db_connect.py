@@ -33,7 +33,7 @@ def get_user_choice_type_office():
 
 
 try:
-    user_choice = get_user_choice()
+    user_choice = get_user_choice_type_office()
     
     if user_choice == 1:
         query = queries_office_type_dict['mfc']
