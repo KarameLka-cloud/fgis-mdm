@@ -33,5 +33,5 @@
 3. Установка пакетов
 
     ```bash
-    pip install python-dotenv openpyxl xlrd pandas psycopg2-binary sqlalchemy
+    pip install -r requirements.txt
     ```

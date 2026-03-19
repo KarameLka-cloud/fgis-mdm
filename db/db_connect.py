@@ -1,20 +1,7 @@
-import os
-from dotenv import load_dotenv
-from sqlalchemy import create_engine, text
 import pandas as pd
+from sqlalchemy import create_engine, text
+from db_engine import engine
 from sql_queries import queries_office_type_dict
-
-load_dotenv()
-
-DB_USER = os.getenv('DB_USER')
-DB_PASSWORD = os.getenv('DB_PASSWORD')
-DB_HOST = os.getenv('DB_HOST')
-DB_PORT = os.getenv('DB_PORT')
-DB_NAME = os.getenv('DB_NAME')
-
-DATABASE_URL = f'postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}'
-
-engine = create_engine(DATABASE_URL)
 
 def get_user_choice_type_office():
     print("\nВыберите тип офиса:")
@@ -43,6 +30,10 @@ try:
     with engine.connect() as conn:
         result = conn.execute(query)
         rows = result.fetchall()
+
+        for item in rows:
+            print(item[0])
+        # print(rows)
         
         print(f"✅ Найдено записей: {len(rows)}\n")
 

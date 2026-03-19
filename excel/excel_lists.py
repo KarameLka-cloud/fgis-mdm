@@ -37,8 +37,6 @@ def get_user_choice_templates():
     print("\nВыберите шаблон:")
     for index, item in enumerate(excel_files):
         print(f'{index + 1}: {item.name}')
-    # print("1 - МФЦ")
-    # print("2 - ТОСП")
     
     while True:
         try:
