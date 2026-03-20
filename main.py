@@ -117,7 +117,7 @@ def main():
       print('-' * 50)
       print(department_codes_from_ais)
       print(f"✅ Найдено записей: {len(department_codes_from_ais)}")
-          d
+      
   except Exception as e:
     print(f"❌ Ошибка при выполнении запроса: {e}")
   finally:
