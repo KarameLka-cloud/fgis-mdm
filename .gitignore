@@ -1,4 +1,4 @@
 .env
 /.venv
 /db/__pycache__
-/Шаблоны/*
+# /templates/*
