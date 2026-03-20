@@ -12,26 +12,26 @@
 
 1. Создаем новое виртуальное окружение
 
-    ```bash
-    python3 -m venv .venv
-    ```
+   ```bash
+   python3 -m venv .venv
+   ```
 
 2. Активируем созданное виртуальное окружение
 
-    Для Linux/macOS:
+   Для Linux/macOS:
 
-    ```bash
-    source .venv/bin/activate
-    ```
+   ```bash
+   source .venv/bin/activate
+   ```
 
-    Для Windows:
+   Для Windows:
 
-    ```bash
-    .venv/Scripts/activate.bat` или `.venv/Scripts/Activate.ps1
-    ```
+   ```bash
+   .venv/Scripts/activate.bat` или `.venv/Scripts/Activate.ps1
+   ```
 
 3. Установка пакетов
 
-    ```bash
-    pip install -r requirements.txt
-    ```
+   ```bash
+   pip install -r requirements.txt
+   ```
