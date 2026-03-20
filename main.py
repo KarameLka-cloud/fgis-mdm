@@ -1,32 +1,11 @@
 import re
 import sys
-import shutil
-from pathlib import Path
+# import shutil
+# from pathlib import Path
 import pandas as pd
 from db.db_engine import engine
 from db.sql_queries import queries_office_type_dict
-
-# ═══════════════════════════════════════════════════════════════
-#  КОНФИГУРАЦИЯ
-# ═══════════════════════════════════════════════════════════════
-
-TEMPLATES_DIR = 'templates'
-
-EXCEL_SKIP_ROWS = 6
-# FOLDER_COL_INDEX = 0
-# FILE_COL_INDEX = 18
-
-# ═══════════════════════════════════════════════════════════════
-#  ПУТИ
-# ═══════════════════════════════════════════════════════════════
-
-base_path = Path.cwd()
-sample_path = base_path / TEMPLATES_DIR
-
-# ═══════════════════════════════════════════════════════════════
-#  Основная функция
-# ═══════════════════════════════════════════════════════════════
-
+from config import TEMPLATES_DIR, base_path, sample_path
 
 def main():
 
@@ -153,7 +132,6 @@ def main():
         else:
             if only_in_first:
                 print(f"❌ Только в первом списке ({len(only_in_first)}):")
-                # Сортируем для удобства чтения
                 for item in sorted(only_in_first, key=int):
                     print(f"   • {item}")
 
