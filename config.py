@@ -1,19 +1,25 @@
 from pathlib import Path
 
 # ═══════════════════════════════════════════════════════════════
-#  КОНФИГУРАЦИЯ
+#  КОНФИГУРАЦИЯ ПАПОК
 # ═══════════════════════════════════════════════════════════════
 
 TEMPLATES_DIR = 'templates'
 FILES_DIR = 'files'
-
-# EXCEL_SKIP_ROWS = 6
-# FOLDER_COL_INDEX = 0
-# FILE_COL_INDEX = 18
 
 # ═══════════════════════════════════════════════════════════════
 #  ПУТИ
 # ═══════════════════════════════════════════════════════════════
 
 base_path = Path.cwd()
-sample_path = base_path / TEMPLATES_DIR
+templates_path = base_path / TEMPLATES_DIR
+files_path = base_path / FILES_DIR
+
+# ═══════════════════════════════════════════════════════════════
+#  EXCEL КОНФИГУРАЦИЯ
+# ═══════════════════════════════════════════════════════════════
+
+EXCEL_DATA_START_ROW = 7
+EXCEL_DATA_END_ROW = -1
+EXCEL_DATA_START_COL = 6
+EXCEL_DATA_END_COL = 21
