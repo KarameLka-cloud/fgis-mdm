@@ -1,6 +1,6 @@
 from sqlalchemy import text
 
-# Получение кодов и наименований отделов по его типу 
+# Получение кодов и наименований отделов по его типу
 query_office_type_mfc = text("""
     SELECT fgismdm_id, "name", office_type 
     FROM dbt_public.dim_mfc_offices

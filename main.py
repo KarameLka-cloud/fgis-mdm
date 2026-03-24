@@ -7,6 +7,7 @@ from db.db_engine import engine
 from db.sql_queries import queries_office_type_dict, queries_template_type_dict
 from config import TEMPLATES_DIR, FILES_DIR, base_path, sample_path
 
+
 def main():
 
     # ═══════════════════════════════════════════════════════════════
@@ -15,7 +16,8 @@ def main():
 
     excel_files = list(sample_path.glob('*.xls'))
 
-    list_files = {index: excel_file for index, excel_file in enumerate(excel_files, start=1)}
+    list_files = {index: excel_file for index,
+                  excel_file in enumerate(excel_files, start=1)}
 
     if not excel_files:
         print(f'В папке {TEMPLATES_DIR} не найдено ни одного .xls файла')
@@ -36,7 +38,8 @@ def main():
 
     while True:
         try:
-            choice = int(input(f'Введите номер шаблона от 1 до {len(excel_files)}: '))
+            choice = int(
+                input(f'Введите номер шаблона от 1 до {len(excel_files)}: '))
 
             if choice >= 1 and choice <= len(excel_files):
                 user_choice = choice
@@ -45,7 +48,7 @@ def main():
                 print(f'{"-" * 50}\nШаблон с таким номером не найден\n{"-" * 50}')
         except ValueError:
             print(f'{"-" * 50}\nПожалуйста, введите число\n{"-" * 50}')
-    
+
     excel_path = list_files[user_choice]
     excel_filename = list_files[user_choice].name
 
@@ -76,7 +79,8 @@ def main():
         return match.group(1) if match else None
 
     def extract_type_template(excel_filename) -> str | None:
-        match = re.search(r'(federal|municipal|otherServices|regional)', excel_filename)
+        match = re.search(
+            r'(federal|municipal|otherServices|regional)', excel_filename)
         return match.group(1) if match else None
 
     department_type = extract_type_department(excel_filename)
@@ -102,7 +106,8 @@ def main():
                 department_codes_from_ais.append(str(item[0]))
 
     except Exception as e:
-        print(f"❌ Ошибка при выполнении запроса для получения кодов отделов: {e}")
+        print(
+            f"❌ Ошибка при выполнении запроса для получения кодов отделов: {e}")
 
     # print(f'✅ Найдено записей в запросе АИС: {len(department_codes_from_ais)}\n{"-" * 50}')
 
@@ -117,7 +122,7 @@ def main():
         only_in_first = set1 - set2
         only_in_second = set2 - set1
         common = set1 & set2
-        
+
         print(f"Всего элементов в первом списке: {len(list1)}")
         print(f"Всего элементов во втором списке: {len(list2)}")
         print(f"Уникальных в первом: {len(set1)}")
@@ -149,8 +154,6 @@ def main():
     #  7. Копирование шаблона в папку файлы для дальнейшего заполнения информацией
     # ═══════════════════════════════════════════════════════════════
 
-
-
     # ═══════════════════════════════════════════════════════════════
     #  8. Получение данных из АИС согласно выбранному шаблону и типу отдела
     # ═══════════════════════════════════════════════════════════════
@@ -168,15 +171,16 @@ def main():
 
             for code, data in data_dict.items():
                 print(f"{code}: {data}")
-        
+
             # print(data_dict)
     except Exception as e:
-        print(f"❌ Ошибка при выполнении запроса для получения данных для заполнения шаблона: {e}")
+        print(
+            f"❌ Ошибка при выполнении запроса для получения данных для заполнения шаблона: {e}")
 
     # ═══════════════════════════════════════════════════════════════
     #  9. Получение данных из АИС согласно выбранному шаблону и типу отдела
     # ═══════════════════════════════════════════════════════════════
-    
+
     try:
         xls = pd.ExcelFile(excel_path)
         sheet_name = '5071'
@@ -200,7 +204,6 @@ def main():
     # ═══════════════════════════════════════════════════════════════
     #  10. Запись полученных данных из АИС в шаблон
     # ═══════════════════════════════════════════════════════════════
-    
 
 
 if __name__ == "__main__":
