@@ -27,7 +27,7 @@
    Для Windows:
 
    ```bash
-   .venv/Scripts/activate.bat` или `.venv/Scripts/Activate.ps1
+   .venv/Scripts/activate.bat или .venv/Scripts/Activate.ps1
    ```
 
 3. Установка пакетов

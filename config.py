@@ -5,8 +5,9 @@ from pathlib import Path
 # ═══════════════════════════════════════════════════════════════
 
 TEMPLATES_DIR = 'templates'
+FILES_DIR = 'files'
 
-EXCEL_SKIP_ROWS = 6
+# EXCEL_SKIP_ROWS = 6
 # FOLDER_COL_INDEX = 0
 # FILE_COL_INDEX = 18
 

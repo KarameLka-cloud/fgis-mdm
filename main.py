@@ -4,8 +4,8 @@ import sys
 # from pathlib import Path
 import pandas as pd
 from db.db_engine import engine
-from db.sql_queries import queries_office_type_dict
-from config import TEMPLATES_DIR, base_path, sample_path
+from db.sql_queries import queries_office_type_dict, queries_template_type_dict
+from config import TEMPLATES_DIR, FILES_DIR, base_path, sample_path
 
 def main():
 
@@ -102,7 +102,7 @@ def main():
                 department_codes_from_ais.append(str(item[0]))
 
     except Exception as e:
-        print(f"❌ Ошибка при выполнении запроса: {e}")
+        print(f"❌ Ошибка при выполнении запроса для получения кодов отделов: {e}")
 
     # print(f'✅ Найдено записей в запросе АИС: {len(department_codes_from_ais)}\n{"-" * 50}')
 
@@ -144,6 +144,63 @@ def main():
         return only_in_first, only_in_second
 
     compare_mixed_lists(department_codes_from_excel, department_codes_from_ais)
+
+    # ═══════════════════════════════════════════════════════════════
+    #  7. Копирование шаблона в папку файлы для дальнейшего заполнения информацией
+    # ═══════════════════════════════════════════════════════════════
+
+
+
+    # ═══════════════════════════════════════════════════════════════
+    #  8. Получение данных из АИС согласно выбранному шаблону и типу отдела
+    # ═══════════════════════════════════════════════════════════════
+
+    data_dict = {}
+
+    try:
+        query = queries_template_type_dict['municipal_mfc']
+
+        with engine.connect() as conn:
+            result = conn.execute(query)
+            rows = result.fetchall()
+
+            data_dict = {item[3]: (item[4:19]) for item in rows}
+
+            for code, data in data_dict.items():
+                print(f"{code}: {data}")
+        
+            # print(data_dict)
+    except Exception as e:
+        print(f"❌ Ошибка при выполнении запроса для получения данных для заполнения шаблона: {e}")
+
+    # ═══════════════════════════════════════════════════════════════
+    #  9. Получение данных из АИС согласно выбранному шаблону и типу отдела
+    # ═══════════════════════════════════════════════════════════════
+    
+    try:
+        xls = pd.ExcelFile(excel_path)
+        sheet_name = '5071'
+        df = pd.read_excel(xls, sheet_name=sheet_name, header=None)
+        services = df.iloc[7:-1, 6:21]
+
+        print(f'{"-" * 50}\nПолучение матрицы из шаблона:')
+        print(services)
+
+        # df.iloc[7, 6] = "New data"
+
+        # df.to_excel(xls, sheet_name=sheet_name, index=False, header=False)
+
+    except FileNotFoundError:
+        print(f"Файл не найден: {excel_filename}")
+        sys.exit(1)
+    except Exception as e:
+        print(f"Ошибка чтения Excel: {e}")
+        sys.exit(1)
+
+    # ═══════════════════════════════════════════════════════════════
+    #  10. Запись полученных данных из АИС в шаблон
+    # ═══════════════════════════════════════════════════════════════
+    
 
 
 if __name__ == "__main__":
