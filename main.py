@@ -1,6 +1,7 @@
 import re
 import sys
 import shutil
+from datetime import date
 import xlrd
 from xlutils.copy import copy
 from db.db_engine import engine
@@ -20,6 +21,7 @@ selecting_excel_template_by_user = None
 path_selected_excel_file = None
 name_selected_excel_file = None
 source_workbook = None
+source_workbook_copy = None
 
 # codes
 list_department_codes_from_excel = []
@@ -196,24 +198,26 @@ def main():
 
     # print(dict_data_from_ais['5071'])
 
-    rb = xlrd.open_workbook(excel_path, formatting_info=True)
-    wb = copy(rb)
+    source_workbook = xlrd.open_workbook(excel_path, formatting_info=True)
+    source_workbook_copy = copy(source_workbook)
 
     for code in list_department_codes_from_excel:
         sheet_index = list_department_codes_from_excel.index(code)
-        sheet = wb.get_sheet(sheet_index)
+        sheet = source_workbook_copy.get_sheet(sheet_index)
         data = dict_data_from_ais[code][:-1]
         sum = dict_data_from_ais[code][-1]
         
-        # column_values = rb.get_sheet(sheet_index)
+        # column_values = source_workbook.get_sheet(sheet_index)
         # print(code)
-        # print(rb.sheet_by_index(sheet_index))
+        # print(source_workbook.sheet_by_index(sheet_index))
 
         for index, value in enumerate(data, start=6):
             sheet.write(7, index, value)
             sheet.write(8, 18, sum)
+    
+    today = date.today()
 
-    wb.save('files/file_modified.xls')
+    source_workbook_copy.save(f'files/{template_type}_subject_{department_type}_{today.strftime("%d_%m_%Y")}.xls')
 
     # # ═══════════════════════════════════════════════════════════════
     # #  9. !!!
