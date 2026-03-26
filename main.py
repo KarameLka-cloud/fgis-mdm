@@ -7,6 +7,7 @@ from xlutils.copy import copy
 from db.db_engine import engine
 from db.sql_queries import queries_office_type_dict, queries_template_type_dict
 from config import TEMPLATES_DIR, FILES_DIR, base_path, templates_path, files_path, EXCEL_DATA_START_ROW, EXCEL_DATA_END_ROW, EXCEL_DATA_START_COL, EXCEL_DATA_END_COL
+from utils.logger import print_section, print_warning, print_success, print_value
 
 # ═══════════════════════════════════════════════════════════════
 #  Основные переменные
@@ -17,7 +18,7 @@ list_template_excel_files_in_folder = None
 dict_template_excel_files = None
 selecting_excel_template_by_user = None
 
-#excel
+# excel
 path_selected_excel_file = None
 name_selected_excel_file = None
 source_workbook = None
@@ -34,7 +35,6 @@ template_type = None
 # data from ais
 dict_data_from_ais = {}
 
-
 def main():
 
     # ═══════════════════════════════════════════════════════════════
@@ -44,7 +44,7 @@ def main():
     list_template_excel_files_in_folder = list(templates_path.glob('*.xls'))
 
     if not list_template_excel_files_in_folder:
-        print(f'В папке {TEMPLATES_DIR} не найдено ни одного .xls файла')
+        print_warning(f'В папке {TEMPLATES_DIR} не найдено ни одного .xls файла')
         sys.exit(1)
 
     # ═══════════════════════════════════════════════════════════════
@@ -55,15 +55,14 @@ def main():
     dict_template_excel_files = {index: excel_file for index,
             excel_file in enumerate(list_template_excel_files_in_folder, start=1)}
 
-    print(f"\nВыберите шаблон: \n{'-' * 50}")
+    print_section('Выберите шаблон')
 
     for index, excel_file in enumerate(list_template_excel_files_in_folder, start=1):
-        print(f'{index}: {excel_file.name}')
-
-    print("-" * 50)
+        print_value(excel_file.name, index)
 
     while True:
         try:
+            print('\n')
             choice = int(
                 input(f'Введите номер шаблона от 1 до {len(list_template_excel_files_in_folder)}: '))
 
@@ -71,14 +70,15 @@ def main():
                 selecting_excel_template_by_user = choice
                 break
             else:
-                print(f'{"-" * 50}\nШаблон с таким номером не найден\n{"-" * 50}')
+                print_warning(f'Шаблон с таким номером не найден')
         except ValueError:
-            print(f'{"-" * 50}\nПожалуйста, введите число\n{"-" * 50}')
+            print_warning(f'Пожалуйста, введите число')
 
     excel_path = dict_template_excel_files[selecting_excel_template_by_user]
     excel_filename = dict_template_excel_files[selecting_excel_template_by_user].name
 
-    print(f'{"-" * 50}\nВыбран шаблон: {excel_filename}\n{"-" * 50}')
+    print('\n')
+    print_success(f'Выбран шаблон: {excel_filename}')
 
     # ═══════════════════════════════════════════════════════════════
     #  3. Получение списка кодов отделов из шаблона
@@ -92,8 +92,7 @@ def main():
 
         list_department_codes_from_excel.append(sheet_name)
 
-    print(f'✅ Найдено записей в excel шаблоне: {len(list_department_codes_from_excel)}\n{"-" * 50}')
-    # print(list_department_codes_from_excel)
+    print_success(f'Найдено записей в excel шаблоне: {len(list_department_codes_from_excel)}')
 
     # ═══════════════════════════════════════════════════════════════
     #  4. Получение типа отдела из имени шаблона
@@ -129,11 +128,9 @@ def main():
                 list_department_codes_from_ais.append(str(item[0]))
 
     except Exception as e:
-        print(
-            f"❌ Ошибка при выполнении запроса для получения кодов отделов: {e}")
+        print_warning(f'Ошибка при выполнении запроса для получения кодов отделов: {e}')
 
-    print(f'✅ Найдено записей в запросе АИС: {len(list_department_codes_from_ais)}\n{"-" * 50}')
-    # print(list_department_codes_from_ais)
+    print_success(f'Найдено записей в запросе АИС: {len(list_department_codes_from_ais)}')
 
     # ═══════════════════════════════════════════════════════════════
     #  6. Сравнение кодов отделов из шаблона и АИС
@@ -143,34 +140,34 @@ def main():
         set_excel = set([str(x) for x in list_from_excel])
         set_ais = set([str(x) for x in list_from_ais])
 
-        only_in_first = set_excel - set_ais
-        only_in_second = set_ais - set_excel
+        only_in_excel = set_excel - set_ais
+        only_in_ais = set_ais - set_excel
         common = set_excel & set_ais
 
-        print(f"Всего элементов в списке шаблона: {len(list_from_excel)}")
-        print(f"Всего элементов в списке АИС: {len(list_from_ais)}")
-        print(f"Уникальных в шаблоне: {len(set_excel)}")
-        print(f"Уникальных в АИС: {len(set_ais)}")
-        print(f"Совпадает: {len(common)}")
+        # print(f"Всего элементов в списке шаблона: {len(list_from_excel)}")
+        # print(f"Всего элементов в списке АИС: {len(list_from_ais)}")
+        # print(f"Уникальных в шаблоне: {len(set_excel)}")
+        # print(f"Уникальных в АИС: {len(set_ais)}")
+        # print(f"Совпадает: {len(common)}")
 
-        if not only_in_first and not only_in_second:
-            print("✅ Списки содержат одинаковые элементы")
+        if not only_in_excel and not only_in_ais:
+            print_success("Списки содержат одинаковые коды отделов")
         else:
-            if only_in_first:
-                print(f"❌ Только в списке шаблона ({len(only_in_first)}):")
-                for item in sorted(only_in_first, key=int):
+            if only_in_excel:
+                print_warning(f'Только в списке шаблона ({len(only_in_excel)}):')
+                for item in sorted(only_in_excel, key=int):
                     print(f"   • {item}")
 
                 sys.exit(1)
 
-            if only_in_second:
-                print(f"❌ Только в списке АИС ({len(only_in_second)}):")
-                for item in sorted(only_in_second, key=int):
+            if only_in_ais:
+                print_warning(f'Только в списке АИС ({len(only_in_ais)}):')
+                for item in sorted(only_in_ais, key=int):
                     print(f"   • {item}")
 
                 sys.exit(1)
 
-        # return only_in_first, only_in_second
+        # return only_in_excel, only_in_ais
 
     compare_mixed_lists(list_department_codes_from_excel, list_department_codes_from_ais)
 
@@ -184,19 +181,30 @@ def main():
         with engine.connect() as conn:
             result = conn.execute(query)
             rows = result.fetchall()
+            
+            # dict_data_from_ais = {str(item[2]): [] for item in rows}
 
-            dict_data_from_ais = {str(item[3]): (item[4:20]) for item in rows}
+            # for row in rows:
+            #     i = str(row[2])
+            #     dict_data_from_ais[i].append(row)
 
-            print(f'Данных из АИС: {len(dict_data_from_ais)}')
+            for row in rows:
+                code = str(row[2])
+                if code not in dict_data_from_ais:
+                    dict_data_from_ais[code] = []
+                dict_data_from_ais[code].append(row)
+
+
+            print_success(f'Данных из АИС для заполнения шаблона получены')
     except Exception as e:
-        print(
-            f"❌ Ошибка при выполнении запроса для получения данных для заполнения шаблона: {e}")
+        print_warning(f'Ошибка при выполнении запроса для получения данных для заполнения шаблона: {e}')
 
-    # # ═══════════════════════════════════════════════════════════════
-    # #  8. Запись полученных данных из АИС в шаблон
-    # # ═══════════════════════════════════════════════════════════════
+    # print(dict_data_from_ais)
+    # print(dict_data_from_ais['5072'])
 
-    # print(dict_data_from_ais['5071'])
+    # ═══════════════════════════════════════════════════════════════
+    #  8. Запись полученных данных из АИС в шаблон
+    # ═══════════════════════════════════════════════════════════════
 
     source_workbook = xlrd.open_workbook(excel_path, formatting_info=True)
     source_workbook_copy = copy(source_workbook)
@@ -204,8 +212,11 @@ def main():
     for code in list_department_codes_from_excel:
         sheet_index = list_department_codes_from_excel.index(code)
         sheet = source_workbook_copy.get_sheet(sheet_index)
-        data = dict_data_from_ais[code][:-1]
-        sum = dict_data_from_ais[code][-1]
+        data = dict_data_from_ais[code][0][4:-1]
+        sum = dict_data_from_ais[code][0][-1]
+        
+        # row_data = sheet.col(5)
+        # print(row_data)
         
         # column_values = source_workbook.get_sheet(sheet_index)
         # print(code)
@@ -219,9 +230,9 @@ def main():
 
     source_workbook_copy.save(f'files/{template_type}_subject_{department_type}_{today.strftime("%d_%m_%Y")}.xls')
 
-    # # ═══════════════════════════════════════════════════════════════
-    # #  9. !!!
-    # # ═══════════════════════════════════════════════════════════════
+    # ═══════════════════════════════════════════════════════════════
+    #  9. !!!
+    # ═══════════════════════════════════════════════════════════════
 
 
 if __name__ == "__main__":

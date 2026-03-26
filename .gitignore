@@ -1,5 +1,7 @@
 .env
 /.venv
 /__pycache__
+/files
 /db/__pycache__
+/utils/__pycache__
 # /templates/*
