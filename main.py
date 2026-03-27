@@ -5,7 +5,8 @@ from datetime import date
 import xlrd
 from xlutils.copy import copy
 from db.db_engine import engine
-from db.sql_queries import queries_office_type_dict
+from db.db_get_codes_offices import db_get_codes_offices
+from db.db_get_data_from_ais import db_get_data_from_ais
 from config import TEMPLATES_DIR, FILES_DIR, base_path, templates_path, files_path, EXCEL_DATA_START_ROW, EXCEL_DATA_END_ROW, EXCEL_DATA_START_COL, EXCEL_DATA_END_COL
 from utils.logger import print_section, print_warning, print_success, print_value
 from sqlalchemy import text
@@ -30,8 +31,8 @@ list_department_codes_from_excel = []
 list_department_codes_from_ais = []
 
 # type and code from template
-department_type = None
 template_type = None
+office_type = None
 
 # data from ais
 dict_data_from_ais = {}
@@ -111,20 +112,19 @@ def main():
             r'(federal|municipal|otherServices|regional)', excel_filename)
         return match.group(1) if match else None
 
-    department_type = extract_type_department(excel_filename)
     template_type = extract_type_template(excel_filename)
+    office_type = extract_type_department(excel_filename)
 
-    # print(f'Тип отдела: {department_type}')
     # print(f'Тип шаблона: {template_type}')
+    # print(f'Тип отдела: {office_type}')
 
     # ═══════════════════════════════════════════════════════════════
     #  5. Получение списка кодов из АИС
     # ═══════════════════════════════════════════════════════════════
 
     try:
-        query = queries_office_type_dict[department_type]
-
         with engine.connect() as conn:
+            query = db_get_codes_offices(office_type)
             result = conn.execute(query)
             rows = result.fetchall()
 
@@ -182,15 +182,9 @@ def main():
     # ═══════════════════════════════════════════════════════════════
 
     try:
-        # query = query_data
-
-        arr_codes = []
-
         with engine.connect() as conn:
-            result = conn.execute(
-                text('SELECT * FROM "mes"."mdm_appeals"(:param1, :param2)'),
-                {'param1': 4, 'param2': 'МФЦ'}
-            )
+            query, params = db_get_data_from_ais(template_type, office_type)
+            result = conn.execute(query, params)
             rows = result.fetchall()
 
             # for row in rows:
@@ -204,7 +198,6 @@ def main():
 
             for row in rows:
                 code = str(row[0])
-                arr_codes.append(code)
                 if code not in dict_data_from_ais:
                     dict_data_from_ais[code] = []
                 dict_data_from_ais[code].append(row)
@@ -231,42 +224,24 @@ def main():
         if code not in list(dict_data_from_ais.keys()):
             continue
         else:
-            # data = dict_data_from_ais[code][0][3:-1]
-            # sum = dict_data_from_ais[code][0][-1]
             data = dict_data_from_ais[code]
             sum = dict_data_from_ais[code]
 
-        # print(code, data)
-
-        # row_data = sheet.col(5)
-        # print(row_data)
-
-        # column_values = source_workbook.get_sheet(sheet_index)
-        # print(code)
-        # print(source_workbook.sheet_by_index(sheet_index))
-
-        start_row = 7
+        start_row = 6
 
         for item in data:
             slice_data = item[3:-1]
             start_row += 1
             start_col = 6
-            # for index, item in enumerate(slice_data, start=6):
+            
             for data in slice_data:
-                # print(start_row, start_col)
                 sheet.write(start_row, start_col, data)
                 start_col += 1
-
-        #     for index, value in enumerate(item, start=6):
-        #         print(start_row, index, value)
-        #         # sheet.write(start_row, index, value)
-        #         start_row += 1
-        # #         sheet.write(8, 18, sum)
 
     today = date.today()
 
     source_workbook_copy.save(
-        f'files/{template_type}_subject_{department_type}_{today.strftime("%d_%m_%Y")}.xls')
+        f'files/{template_type}_subject_{office_type}_{today.strftime("%d_%m_%Y")}.xls')
 
     # ═══════════════════════════════════════════════════════════════
     #  9. !!!
