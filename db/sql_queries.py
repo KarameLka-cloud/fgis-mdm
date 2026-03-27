@@ -21,11 +21,15 @@ queries_office_type_dict = {
 }
 
 # Получение данных для заполнения для по наименованию шаблона и типу отдела
-query_municipal_subject_mfc = text("""
-    SELECT *
-    FROM mes.mdm_appeals_municipal
-""")
+# query_municipal_subject_mfc = text("""
+#     SELECT *
+#     FROM mes.mdm_appeals_municipal
+# """)
 
-queries_template_type_dict = {
-    'municipal_mfc': query_municipal_subject_mfc
-}
+query_data = text(
+    'SELECT * FROM "mes"."mdm_appeals"(:param1, :param2)'), {'param1': 2, 'param2': 'ТОСП'}
+
+
+# queries_template_type_dict = {
+#     'query_data': query_municipal_subject_mfc
+# }
