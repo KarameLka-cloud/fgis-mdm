@@ -8,7 +8,7 @@ from db.db_engine import engine
 from db.db_get_codes_offices import db_get_codes_offices
 from db.db_get_data_from_ais import db_get_data_from_ais
 from config import TEMPLATES_DIR, FILES_DIR, base_path, templates_path, files_path, EXCEL_DATA_START_ROW, EXCEL_DATA_END_ROW, EXCEL_DATA_START_COL, EXCEL_DATA_END_COL
-from utils.logger import print_section, print_warning, print_success, print_value
+from utils.logger import print_section, print_warning, print_success, print_value, print_error
 from sqlalchemy import text
 
 # ═══════════════════════════════════════════════════════════════
@@ -61,6 +61,7 @@ def main():
 
     print_section('Выберите шаблон')
 
+    # Выводим шаблоны список шаблонов для выбора пользователем
     for index, excel_file in enumerate(list_template_excel_files_in_folder, start=1):
         print_value(excel_file.name, index)
 
@@ -78,6 +79,7 @@ def main():
         except ValueError:
             print_warning(f'Пожалуйста, введите число')
 
+    # Получаем путь и имя до шаблона
     excel_path = dict_template_excel_files[selecting_excel_template_by_user]
     excel_filename = dict_template_excel_files[selecting_excel_template_by_user].name
 
@@ -88,8 +90,16 @@ def main():
     #  3. Получение списка кодов отделов из шаблона
     # ═══════════════════════════════════════════════════════════════
 
+    # Формируем список кодов отделов полученный из листов шаблона
     source_workbook = xlrd.open_workbook(excel_path, formatting_info=True)
+    try:
+        source_workbook = xlrd.open_workbook(excel_path, formatting_info=True)
+        print_success(f"Файл успешно открыт: {excel_path}")
+    except Exception as e:
+        print_error(f"Ошибка при открытии файла {excel_path}: {e}")
+        sys.exit(1)
 
+    # Убираем из списка не нужные параметры
     for sheet_name in source_workbook.sheet_names():
         if sheet_name == 'hidden' or sheet_name == 'Справочная информация':
             continue
@@ -103,25 +113,26 @@ def main():
     #  4. Получение типа отдела из имени шаблона
     # ═══════════════════════════════════════════════════════════════
 
+    # Из имени шаблона получаем тип отдела
     def extract_type_department(excel_filename) -> str | None:
         match = re.search(r'(mfc|urm)', excel_filename)
         return match.group(1) if match else None
 
+    # Из имени шаблона получаем тип шаблона
     def extract_type_template(excel_filename) -> str | None:
         match = re.search(
             r'(federal|municipal|otherServices|regional)', excel_filename)
         return match.group(1) if match else None
 
+    # Сохраняем в отдельные переменные тип отдела и тип шаблона
     template_type = extract_type_template(excel_filename)
     office_type = extract_type_department(excel_filename)
-
-    # print(f'Тип шаблона: {template_type}')
-    # print(f'Тип отдела: {office_type}')
 
     # ═══════════════════════════════════════════════════════════════
     #  5. Получение списка кодов из АИС
     # ═══════════════════════════════════════════════════════════════
 
+    # Выполняем запрос для получения информации из БД и сохраняем в отдельный список только коды отделов
     try:
         with engine.connect() as conn:
             query = db_get_codes_offices(office_type)
@@ -132,8 +143,9 @@ def main():
                 list_department_codes_from_ais.append(str(item[0]))
 
     except Exception as e:
-        print_warning(
+        print_error(
             f'Ошибка при выполнении запроса для получения кодов отделов: {e}')
+        sys.exit(1)
 
     print_success(
         f'Найдено записей в запросе АИС: {len(list_department_codes_from_ais)}')
@@ -142,6 +154,7 @@ def main():
     #  6. Сравнение кодов отделов из шаблона и АИС
     # ═══════════════════════════════════════════════════════════════
 
+    # Сравнение полученной информации об кодах отделов из шаблона и запроса
     def compare_mixed_lists(list_from_excel, list_from_ais) -> None:
         set_excel = set([str(x) for x in list_from_excel])
         set_ais = set([str(x) for x in list_from_ais])
@@ -181,6 +194,7 @@ def main():
     #  7. Получение данных из АИС согласно выбранному шаблону и типу отдела
     # ═══════════════════════════════════════════════════════════════
 
+    # Выполняем запрос для получения всех услуг связанных с отделом
     try:
         with engine.connect() as conn:
             query, params = db_get_data_from_ais(template_type, office_type)
@@ -204,19 +218,18 @@ def main():
 
             print_success(f'Данных из АИС для заполнения шаблона получены')
     except Exception as e:
-        print_warning(
+        print_error(
             f'Ошибка при выполнении запроса для получения данных для заполнения шаблона: {e}')
-
-    # print(dict_data_from_ais['5071'])
-    # print('5037' in list(set(arr_codes)))
 
     # ═══════════════════════════════════════════════════════════════
     #  8. Запись полученных данных из АИС в шаблон
     # ═══════════════════════════════════════════════════════════════
 
+    # Создание копии для дальнейшего изменения
     source_workbook = xlrd.open_workbook(excel_path, formatting_info=True)
     source_workbook_copy = copy(source_workbook)
 
+    # Цикл по отделам
     for code in list_department_codes_from_excel:
         sheet_index = list_department_codes_from_excel.index(code)
         sheet = source_workbook_copy.get_sheet(sheet_index)
@@ -224,29 +237,48 @@ def main():
         if code not in list(dict_data_from_ais.keys()):
             continue
         else:
-            data = dict_data_from_ais[code]
-            sum = dict_data_from_ais[code]
+            services = dict_data_from_ais[code]
 
         start_row = 6
+        numberOfConsultations = 0
 
-        for item in data:
-            slice_data = item[3:-1]
+        # Цикл по услугам
+        for service in services:
             start_row += 1
             start_col = 6
-            
-            for data in slice_data:
-                sheet.write(start_row, start_col, data)
-                start_col += 1
 
+            numberOfConsultations += int(service[-1])
+
+            # Цикл по значения, которые записываются в шаблон
+            for idx, item in enumerate(service[3:]):
+                if idx < len(service[3:]) - 1:
+                    sheet.write(start_row, start_col, item)
+                    start_col += 1
+
+        # Добавление суммы консультаций в поле "Общее количество консультаций/обращений"
+        total_row = start_row + 1
+        sheet.write(total_row, 18, numberOfConsultations)
+
+    # Получаем текущую дату
     today = date.today()
 
-    source_workbook_copy.save(
-        f'files/{template_type}_subject_{office_type}_{today.strftime("%d_%m_%Y")}.xls')
+    # Сохраняем копию шаблона в которой было произведено заполнение полей
+    name_file = f'{template_type}_subject_{office_type}_{today.strftime("%d_%m_%Y")}.xls'
+
+    try:
+        source_workbook_copy.save(
+            f'files/{name_file}')
+        print_success(f"Файл успешно сохранен")
+    except Exception as e:
+        print_error(f"Ошибка при сохранении файла: {e}")
 
     # ═══════════════════════════════════════════════════════════════
-    #  9. !!!
+    #  9. Завершение работы
     # ═══════════════════════════════════════════════════════════════
 
+    print_success(f'Процесс заполнения завершён успешно')
+    print_success(f'Файл сохранён в папке \"files\" с именем {name_file}')
+    
 
 if __name__ == "__main__":
     main()

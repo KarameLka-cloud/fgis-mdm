@@ -10,7 +10,6 @@ def db_get_codes_offices(type_office: str) -> TextClause | None:
     
     office_type_value = dict_type_office.get(type_office)
     
-    # Прямая подстановка (осторожно: риск SQL-инъекций!)
     query = text(f"""
         SELECT fgismdm_id, "name", office_type 
         FROM dbt_public.dim_mfc_offices
