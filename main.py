@@ -1,15 +1,13 @@
 import re
 import sys
-import shutil
 from datetime import date
 import xlrd
 from xlutils.copy import copy
 from db.db_engine import engine
 from db.db_get_codes_offices import db_get_codes_offices
 from db.db_get_data_from_ais import db_get_data_from_ais
-from config import TEMPLATES_DIR, FILES_DIR, base_path, templates_path, files_path, EXCEL_DATA_START_ROW, EXCEL_DATA_END_ROW, EXCEL_DATA_START_COL, EXCEL_DATA_END_COL
+from config import TEMPLATES_DIR, FILES_DIR, templates_path, files_path
 from utils.logger import print_section, print_warning, print_success, print_value, print_error
-from sqlalchemy import text
 
 # ═══════════════════════════════════════════════════════════════
 #  Основные переменные
@@ -259,6 +257,28 @@ def main():
         total_row = start_row + 1
         sheet.write(total_row, 18, numberOfConsultations)
 
+    print_success(f'Процесс заполнения завершён успешно')
+
+    # ═══════════════════════════════════════════════════════════════
+    #  9. Проверка/создание папки files
+    # ═══════════════════════════════════════════════════════════════
+
+    # Проверка на папку files
+    if files_path.is_dir():
+        print_success(f"Найдена папка {FILES_DIR}")
+    else:
+        print_warning(f"Папка {FILES_DIR} не найдена")
+        try:
+            files_path.mkdir(parents=True, exist_ok=True)
+            print_success(f"Создана папка {FILES_DIR}")
+        except OSError as e:
+            print_error(f"Не удалось создать папку {FILES_DIR}: {e}")
+            sys.exit(1)
+
+    # ═══════════════════════════════════════════════════════════════
+    #  10. Сохранение конечного файла
+    # ═══════════════════════════════════════════════════════════════
+
     # Получаем текущую дату
     today = date.today()
 
@@ -267,18 +287,13 @@ def main():
 
     try:
         source_workbook_copy.save(
-            f'files/{name_file}')
+            f'{FILES_DIR}/{name_file}')
         print_success(f"Файл успешно сохранен")
     except Exception as e:
         print_error(f"Ошибка при сохранении файла: {e}")
 
-    # ═══════════════════════════════════════════════════════════════
-    #  9. Завершение работы
-    # ═══════════════════════════════════════════════════════════════
+    print_success(f'Файл сохранён в папку {FILES_DIR} с именем {name_file}')
 
-    print_success(f'Процесс заполнения завершён успешно')
-    print_success(f'Файл сохранён в папке \"files\" с именем {name_file}')
-    
 
 if __name__ == "__main__":
     main()
