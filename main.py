@@ -265,12 +265,12 @@ def main():
 
     # Проверка на папку files
     if files_path.is_dir():
-        print_success(f"Найдена папка {FILES_DIR}")
+        print_success(f"Найдена папка \"{FILES_DIR}\"")
     else:
-        print_warning(f"Папка {FILES_DIR} не найдена")
+        print_warning(f"Папка \"{FILES_DIR}\" не найдена")
         try:
             files_path.mkdir(parents=True, exist_ok=True)
-            print_success(f"Создана папка {FILES_DIR}")
+            print_success(f"Создана папка \"{FILES_DIR}\"")
         except OSError as e:
             print_error(f"Не удалось создать папку {FILES_DIR}: {e}")
             sys.exit(1)
@@ -288,12 +288,13 @@ def main():
     try:
         source_workbook_copy.save(
             f'{FILES_DIR}/{name_file}')
-        print_success(f"Файл успешно сохранен")
+        print_success(
+            f"Файл успешно сохранён в папку \"{FILES_DIR}\" с именем {name_file}")
     except Exception as e:
         print_error(f"Ошибка при сохранении файла: {e}")
-
-    print_success(f'Файл сохранён в папку {FILES_DIR} с именем {name_file}')
 
 
 if __name__ == "__main__":
     main()
+
+input("Нажмите Enter, чтобы выйти...")
