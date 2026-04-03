@@ -8,6 +8,7 @@ from db.db_get_codes_offices import db_get_codes_offices
 from db.db_get_data_from_ais import db_get_data_from_ais
 from config import TEMPLATES_DIR, FILES_DIR, templates_path, files_path
 from utils.logger import print_section, print_warning, print_success, print_value, print_error
+from sqlalchemy import text
 
 # ═══════════════════════════════════════════════════════════════
 #  Основные переменные
@@ -195,8 +196,15 @@ def main():
     # Выполняем запрос для получения всех услуг связанных с отделом
     try:
         with engine.connect() as conn:
-            query, params = db_get_data_from_ais(template_type, office_type)
-            result = conn.execute(query, params)
+            result = None
+            if template_type == 'municipal' and office_type == 'mfc':
+                query = text('SELECT * FROM "mes"."mdm_appeals_municipal"')
+                result = conn.execute(query)
+            else:
+                query, params = db_get_data_from_ais(template_type, office_type)
+                result = conn.execute(query, params)
+
+
             rows = result.fetchall()
 
             # for row in rows:
@@ -218,6 +226,7 @@ def main():
     except Exception as e:
         print_error(
             f'Ошибка при выполнении запроса для получения данных для заполнения шаблона: {e}')
+        sys.exit(1)
 
     # ═══════════════════════════════════════════════════════════════
     #  8. Запись полученных данных из АИС в шаблон
