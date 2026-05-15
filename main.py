@@ -31,7 +31,7 @@ list_department_codes_from_ais = []
 
 # type and code from template
 template_type = None
-office_type = None
+office_type_tuple = None
 
 # data from ais
 dict_data_from_ais = {}
@@ -113,9 +113,19 @@ def main():
     # ═══════════════════════════════════════════════════════════════
 
     # Из имени шаблона получаем тип отдела
+    # def extract_type_department(excel_filename) -> str | None:
+    #     match = re.search(r'(mfc|urm)', excel_filename)
+    #     return match.group(1) if match else None
+
+    # Из имени шаблона получаем тип отдела
     def extract_type_department(excel_filename) -> str | None:
-        match = re.search(r'(mfc|urm)', excel_filename)
-        return match.group(1) if match else None
+        match = re.search(r'_([12])_', excel_filename)
+        if not match:
+            return None
+
+        value = match.group(1)
+        mapping = {"1": "mfc", "2": "urm"}
+        return (value, mapping.get(value))
 
     # Из имени шаблона получаем тип шаблона
     def extract_type_template(excel_filename) -> str | None:
@@ -124,8 +134,8 @@ def main():
         return match.group(1) if match else None
 
     # Сохраняем в отдельные переменные тип отдела и тип шаблона
+    office_type_tuple = extract_type_department(excel_filename)
     template_type = extract_type_template(excel_filename)
-    office_type = extract_type_department(excel_filename)
 
     # ═══════════════════════════════════════════════════════════════
     #  5. Получение списка кодов из АИС
@@ -134,7 +144,7 @@ def main():
     # Выполняем запрос для получения информации из БД и сохраняем в отдельный список только коды отделов
     try:
         with engine.connect() as conn:
-            query = db_get_codes_offices(office_type)
+            query = db_get_codes_offices(office_type_tuple[1])
             result = conn.execute(query)
             rows = result.fetchall()
 
@@ -197,13 +207,13 @@ def main():
     try:
         with engine.connect() as conn:
             result = None
-            if template_type == 'municipal' and office_type == 'mfc':
+            if template_type == 'municipal' and office_type_tuple[1] == 'mfc':
                 query = text('SELECT * FROM "mes"."mdm_appeals_municipal"')
                 result = conn.execute(query)
             else:
-                query, params = db_get_data_from_ais(template_type, office_type)
+                query, params = db_get_data_from_ais(
+                    template_type, office_type_tuple[1])
                 result = conn.execute(query, params)
-
 
             rows = result.fetchall()
 
@@ -292,7 +302,7 @@ def main():
     today = date.today()
 
     # Сохраняем копию шаблона в которой было произведено заполнение полей
-    name_file = f'{template_type}_subject_{office_type}_{today.strftime("%d_%m_%Y")}.xls'
+    name_file = f'{template_type}_subject_{office_type_tuple[0]}_{today.strftime("%d_%m_%Y")}.xls'
 
     try:
         source_workbook_copy.save(
