@@ -3,6 +3,7 @@ import sys
 from datetime import date
 import xlrd
 from xlutils.copy import copy
+from xlwt import XFStyle, Alignment, Pattern, Borders
 from db.db_engine import engine
 from db.db_get_codes_offices import db_get_codes_offices
 from db.db_get_data_from_ais import db_get_data_from_ais
@@ -35,6 +36,77 @@ office_type_tuple = None
 
 # data from ais
 dict_data_from_ais = {}
+
+# Функция для проверки и преобразования значения в число
+
+
+def convert_to_number(value):
+    """Преобразует значение в число, если это возможно"""
+    if isinstance(value, (int, float)):
+        return value
+
+    if isinstance(value, str):
+        # Убираем пробелы и заменяем запятую на точку
+        value = value.strip().replace(',', '.')
+
+        # Пробуем преобразовать в целое число
+        try:
+            if '.' not in value and value.isdigit():
+                return int(value)
+        except:
+            pass
+
+        # Пробуем преобразовать в число с плавающей точкой
+        try:
+            return float(value)
+        except:
+            return value
+
+    return value
+
+
+def get_formatted_style():
+    """Создает стиль для ячеек с форматированием и границами"""
+    style = XFStyle()
+
+    # Настройка выравнивания
+    alignment = Alignment()
+    alignment.horz = Alignment.HORZ_CENTER  # По центру по горизонтали
+    alignment.vert = Alignment.VERT_TOP     # По верхнему краю по вертикали
+    alignment.wrap = 1                      # Перенос строки
+
+    style.alignment = alignment
+
+    # Настройка границ
+    borders = Borders()
+    borders.left = Borders.THIN      # Тонкая левая граница
+    borders.right = Borders.THIN     # Тонкая правая граница
+    borders.top = Borders.THIN       # Тонкая верхняя граница
+    borders.bottom = Borders.THIN    # Тонкая нижняя граница
+
+    style.borders = borders
+
+    return style
+
+
+def write_to_sheet_cell(sheet, row, col, value):
+    """Записывает значение в ячейку с автоматическим определением типа, форматированием и границами"""
+    try:
+        # Преобразуем в число, если возможно
+        numeric_value = convert_to_number(value)
+
+        # Получаем стиль с форматированием и границами
+        style = get_formatted_style()
+
+        # Проверяем, является ли значение числом
+        if isinstance(numeric_value, (int, float)):
+            sheet.write(row, col, numeric_value, style)
+        else:
+            text_value = str(value) if value is not None else ''
+            sheet.write(row, col, text_value, style)
+    except Exception as e:
+        print_warning(f"Ошибка при записи в ячейку [{row}, {col}]: {e}")
+        sheet.write(row, col, str(value) if value is not None else '')
 
 
 def main():
@@ -113,11 +185,6 @@ def main():
     # ═══════════════════════════════════════════════════════════════
 
     # Из имени шаблона получаем тип отдела
-    # def extract_type_department(excel_filename) -> str | None:
-    #     match = re.search(r'(mfc|urm)', excel_filename)
-    #     return match.group(1) if match else None
-
-    # Из имени шаблона получаем тип отдела
     def extract_type_department(excel_filename) -> str | None:
         match = re.search(r'_([12])_', excel_filename)
         if not match:
@@ -170,13 +237,6 @@ def main():
 
         only_in_excel = set_excel - set_ais
         only_in_ais = set_ais - set_excel
-        common = set_excel & set_ais
-
-        # print(f"Всего элементов в списке шаблона: {len(list_from_excel)}")
-        # print(f"Всего элементов в списке АИС: {len(list_from_ais)}")
-        # print(f"Уникальных в шаблоне: {len(set_excel)}")
-        # print(f"Уникальных в АИС: {len(set_ais)}")
-        # print(f"Совпадает: {len(common)}")
 
         if not only_in_excel and not only_in_ais:
             print_success("Списки содержат одинаковые коды отделов")
@@ -217,15 +277,6 @@ def main():
 
             rows = result.fetchall()
 
-            # for row in rows:
-            #     print(row[0])
-
-            # dict_data_from_ais = {str(item[2]): [] for item in rows}
-
-            # for row in rows:
-            #     i = str(row[2])
-            #     dict_data_from_ais[i].append(row)
-
             for row in rows:
                 code = str(row[0])
                 if code not in dict_data_from_ais:
@@ -264,17 +315,25 @@ def main():
             start_row += 1
             start_col = 6
 
-            numberOfConsultations += int(service[-1])
+            # Получаем количество консультаций (последний элемент)
+            consultations = service[-1]
+            if isinstance(consultations, (int, float)):
+                numberOfConsultations += consultations
+            elif isinstance(consultations, str):
+                try:
+                    numberOfConsultations += float(consultations)
+                except:
+                    pass
 
-            # Цикл по значения, которые записываются в шаблон
+            # Цикл по значениям, которые записываются в шаблон
             for idx, item in enumerate(service[3:]):
                 if idx < len(service[3:]) - 1:
-                    sheet.write(start_row, start_col, item)
+                    write_to_sheet_cell(sheet, start_row, start_col, item)
                     start_col += 1
 
         # Добавление суммы консультаций в поле "Общее количество консультаций/обращений"
         total_row = start_row + 1
-        sheet.write(total_row, 18, numberOfConsultations)
+        write_to_sheet_cell(sheet, total_row, 18, numberOfConsultations)
 
     print_success(f'Процесс заполнения завершён успешно')
 
