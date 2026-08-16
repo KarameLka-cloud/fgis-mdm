@@ -5,3 +5,4 @@ pandas
 xlutils
 psycopg2-binary
 sqlalchemy
+flet>=0.80.0

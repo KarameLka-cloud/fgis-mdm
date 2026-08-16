@@ -1,7 +1,8 @@
 .env
-/.venv
+.idea
+.venv
 /__pycache__
-/files
 /db/__pycache__
 /utils/__pycache__
+/services/__pycache__/
 # /templates/*

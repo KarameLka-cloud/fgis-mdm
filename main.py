@@ -1,378 +1,231 @@
-import re
-import sys
-from datetime import date
-import xlrd
-from xlutils.copy import copy
-from xlwt import XFStyle, Alignment, Pattern, Borders
-from db.db_engine import engine
-from db.db_get_codes_offices import db_get_codes_offices
-from db.db_get_data_from_ais import db_get_data_from_ais
-from config import TEMPLATES_DIR, FILES_DIR, templates_path, files_path
-from utils.logger import print_section, print_warning, print_success, print_value, print_error
-from sqlalchemy import text
+import flet as ft
 
-# ═══════════════════════════════════════════════════════════════
-#  Основные переменные
-# ═══════════════════════════════════════════════════════════════
+from config import TEMPLATES_DIR, base_path, ensure_app_dirs, files_path, templates_path
+from services.report import ReportGenerationError, generate_report, list_templates
+from utils.logger import print_error, print_info, print_section, print_warning, subscribe, unsubscribe
 
-# templates
-list_template_excel_files_in_folder = None
-dict_template_excel_files = None
-selecting_excel_template_by_user = None
-
-# excel
-path_selected_excel_file = None
-name_selected_excel_file = None
-source_workbook = None
-source_workbook_copy = None
-
-# codes
-list_department_codes_from_excel = []
-list_department_codes_from_ais = []
-
-# type and code from template
-template_type = None
-office_type_tuple = None
-
-# data from ais
-dict_data_from_ais = {}
-
-# Функция для проверки и преобразования значения в число
+HEADER_BG = '#0E3A6B'
+LOG_BG = '#0D1117'
+LOG_COLORS = {
+    'success': '#3FB950',
+    'error': '#F85149',
+    'warning': '#D29922',
+    'section': '#79C0FF',
+    'info': '#C9D1D9',
+}
 
 
-def convert_to_number(value):
-    """Преобразует значение в число, если это возможно"""
-    if isinstance(value, (int, float)):
-        return value
+def main(page: ft.Page):
+    page.title = 'ФГИС МДМ'
+    page.theme_mode = ft.ThemeMode.LIGHT
+    page.theme = ft.Theme(color_scheme_seed='#0E3A6B')
+    page.bgcolor = '#F4F6F8'
+    page.padding = 0
+    page.spacing = 0
+    page.window.width = 1100
+    page.window.height = 740
+    page.window.min_width = 860
+    page.window.min_height = 560
 
-    if isinstance(value, str):
-        # Убираем пробелы и заменяем запятую на точку
-        value = value.strip().replace(',', '.')
+    ensure_app_dirs()
 
-        # Пробуем преобразовать в целое число
-        try:
-            if '.' not in value and value.isdigit():
-                return int(value)
-        except:
-            pass
+    log_view = ft.ListView(
+        expand=True,
+        spacing=2,
+        padding=12,
+        auto_scroll=True,
+    )
 
-        # Пробуем преобразовать в число с плавающей точкой
-        try:
-            return float(value)
-        except:
-            return value
-
-    return value
-
-
-def get_formatted_style():
-    """Создает стиль для ячеек с форматированием и границами"""
-    style = XFStyle()
-
-    # Настройка выравнивания
-    alignment = Alignment()
-    alignment.horz = Alignment.HORZ_CENTER  # По центру по горизонтали
-    alignment.vert = Alignment.VERT_TOP     # По верхнему краю по вертикали
-    alignment.wrap = 1                      # Перенос строки
-
-    style.alignment = alignment
-
-    # Настройка границ
-    borders = Borders()
-    borders.left = Borders.THIN      # Тонкая левая граница
-    borders.right = Borders.THIN     # Тонкая правая граница
-    borders.top = Borders.THIN       # Тонкая верхняя граница
-    borders.bottom = Borders.THIN    # Тонкая нижняя граница
-
-    style.borders = borders
-
-    return style
-
-
-def write_to_sheet_cell(sheet, row, col, value):
-    """Записывает значение в ячейку с автоматическим определением типа, форматированием и границами"""
-    try:
-        # Преобразуем в число, если возможно
-        numeric_value = convert_to_number(value)
-
-        # Получаем стиль с форматированием и границами
-        style = get_formatted_style()
-
-        # Проверяем, является ли значение числом
-        if isinstance(numeric_value, (int, float)):
-            sheet.write(row, col, numeric_value, style)
+    def append_log(level: str, message: str) -> None:
+        if message == '':
+            log_view.controls.append(ft.Container(height=6))
         else:
-            text_value = str(value) if value is not None else ''
-            sheet.write(row, col, text_value, style)
-    except Exception as e:
-        print_warning(f"Ошибка при записи в ячейку [{row}, {col}]: {e}")
-        sheet.write(row, col, str(value) if value is not None else '')
+            log_view.controls.append(
+                ft.Text(
+                    message,
+                    size=13,
+                    color=LOG_COLORS.get(level, '#C9D1D9'),
+                    font_family='Consolas',
+                    font_family_fallback=['Courier New', 'monospace'],
+                    selectable=True,
+                )
+            )
+        if len(log_view.controls) > 2000:
+            del log_view.controls[:500]
+        log_view.update()
 
+    subscribe(append_log)
 
-def main():
+    logo = ft.Image(
+        src='mfc_corp.png',
+        width=64,
+        height=64,
+        fit=ft.BoxFit.CONTAIN,
+        border_radius=12,
+    )
 
-    # ═══════════════════════════════════════════════════════════════
-    #  1. Получение списка шаблонов
-    # ═══════════════════════════════════════════════════════════════
+    header = ft.Container(
+        bgcolor=HEADER_BG,
+        padding=ft.Padding.symmetric(horizontal=24, vertical=16),
+        content=ft.Row(
+            spacing=16,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                logo,
+                ft.Column(
+                    spacing=4,
+                    expand=True,
+                    controls=[
+                        ft.Text(
+                            'ФГИС МДМ',
+                            size=24,
+                            weight=ft.FontWeight.W_700,
+                            color='#FFFFFF',
+                        ),
+                        ft.Text(
+                            'Формирование отчётности по шаблонам',
+                            size=14,
+                            color='#C5D7EE',
+                        ),
+                    ],
+                ),
+            ],
+        ),
+    )
 
-    list_template_excel_files_in_folder = list(templates_path.glob('*.xls'))
+    template_dropdown = ft.Dropdown(
+        label='Шаблон',
+        hint_text='Выберите шаблон',
+        expand=True,
+        options=[],
+        leading_icon=ft.Icons.FOLDER_OPEN,
+    )
 
-    if not list_template_excel_files_in_folder:
-        print_warning(
-            f'В папке {TEMPLATES_DIR} не найдено ни одного .xls файла')
-        sys.exit(1)
+    progress = ft.ProgressRing(width=22, height=22, stroke_width=3, visible=False)
 
-    # ═══════════════════════════════════════════════════════════════
-    #  2. Выбор шаблона из сформированного списка
-    # ═══════════════════════════════════════════════════════════════
+    generate_btn = ft.FilledButton(
+        content='Сформировать отчет',
+        icon=ft.Icons.DESCRIPTION,
+        height=48,
+    )
 
-    # Преобразование списка шаблонов в словарь
-    dict_template_excel_files = {index: excel_file for index,
-                                 excel_file in enumerate(list_template_excel_files_in_folder, start=1)}
-
-    print_section('Выберите шаблон')
-
-    # Выводим шаблоны список шаблонов для выбора пользователем
-    for index, excel_file in enumerate(list_template_excel_files_in_folder, start=1):
-        print_value(excel_file.name, index)
-
-    while True:
-        try:
-            print('\n')
-            choice = int(
-                input(f'Введите номер шаблона от 1 до {len(list_template_excel_files_in_folder)}: '))
-
-            if choice >= 1 and choice <= len(list_template_excel_files_in_folder):
-                selecting_excel_template_by_user = choice
-                break
-            else:
-                print_warning(f'Шаблон с таким номером не найден')
-        except ValueError:
-            print_warning(f'Пожалуйста, введите число')
-
-    # Получаем путь и имя до шаблона
-    excel_path = dict_template_excel_files[selecting_excel_template_by_user]
-    excel_filename = dict_template_excel_files[selecting_excel_template_by_user].name
-
-    print('\n')
-    print_success(f'Выбран шаблон: {excel_filename}')
-
-    # ═══════════════════════════════════════════════════════════════
-    #  3. Получение списка кодов отделов из шаблона
-    # ═══════════════════════════════════════════════════════════════
-
-    # Формируем список кодов отделов полученный из листов шаблона
-    source_workbook = xlrd.open_workbook(excel_path, formatting_info=True)
-    try:
-        source_workbook = xlrd.open_workbook(excel_path, formatting_info=True)
-        print_success(f"Файл успешно открыт: {excel_path}")
-    except Exception as e:
-        print_error(f"Ошибка при открытии файла {excel_path}: {e}")
-        sys.exit(1)
-
-    # Убираем из списка не нужные параметры
-    for sheet_name in source_workbook.sheet_names():
-        if sheet_name == 'hidden' or sheet_name == 'Справочная информация':
-            continue
-
-        list_department_codes_from_excel.append(sheet_name)
-
-    print_success(
-        f'Найдено записей в excel шаблоне: {len(list_department_codes_from_excel)}')
-
-    # ═══════════════════════════════════════════════════════════════
-    #  4. Получение типа отдела из имени шаблона
-    # ═══════════════════════════════════════════════════════════════
-
-    # Из имени шаблона получаем тип отдела
-    def extract_type_department(excel_filename) -> str | None:
-        match = re.search(r'_([12])_', excel_filename)
-        if not match:
-            return None
-
-        value = match.group(1)
-        mapping = {"1": "mfc", "2": "urm"}
-        return (value, mapping.get(value))
-
-    # Из имени шаблона получаем тип шаблона
-    def extract_type_template(excel_filename) -> str | None:
-        match = re.search(
-            r'(federal|municipal|otherServices|regional)', excel_filename)
-        return match.group(1) if match else None
-
-    # Сохраняем в отдельные переменные тип отдела и тип шаблона
-    office_type_tuple = extract_type_department(excel_filename)
-    template_type = extract_type_template(excel_filename)
-
-    # ═══════════════════════════════════════════════════════════════
-    #  5. Получение списка кодов из АИС
-    # ═══════════════════════════════════════════════════════════════
-
-    # Выполняем запрос для получения информации из БД и сохраняем в отдельный список только коды отделов
-    try:
-        with engine.connect() as conn:
-            query = db_get_codes_offices(office_type_tuple[1])
-            result = conn.execute(query)
-            rows = result.fetchall()
-
-            for item in rows:
-                list_department_codes_from_ais.append(str(item[0]))
-
-    except Exception as e:
-        print_error(
-            f'Ошибка при выполнении запроса для получения кодов отделов: {e}')
-        sys.exit(1)
-
-    print_success(
-        f'Найдено записей в запросе АИС: {len(list_department_codes_from_ais)}')
-
-    # ═══════════════════════════════════════════════════════════════
-    #  6. Сравнение кодов отделов из шаблона и АИС
-    # ═══════════════════════════════════════════════════════════════
-
-    # Сравнение полученной информации об кодах отделов из шаблона и запроса
-    def compare_mixed_lists(list_from_excel, list_from_ais) -> None:
-        set_excel = set([str(x) for x in list_from_excel])
-        set_ais = set([str(x) for x in list_from_ais])
-
-        only_in_excel = set_excel - set_ais
-        only_in_ais = set_ais - set_excel
-
-        if not only_in_excel and not only_in_ais:
-            print_success("Списки содержат одинаковые коды отделов")
+    def refresh_templates() -> None:
+        templates = list_templates()
+        current = template_dropdown.value
+        template_dropdown.options = [
+            ft.DropdownOption(key=str(path), text=path.name) for path in templates
+        ]
+        keys = [str(path) for path in templates]
+        if current in keys:
+            template_dropdown.value = current
+        elif keys:
+            template_dropdown.value = keys[0]
         else:
-            if only_in_excel:
-                print_warning(
-                    f'Только в списке шаблона ({len(only_in_excel)}):')
-                for item in sorted(only_in_excel, key=int):
-                    print(f"   • {item}")
+            template_dropdown.value = None
+        template_dropdown.update()
 
-                sys.exit(1)
+    def set_busy(busy: bool) -> None:
+        generate_btn.disabled = busy
+        template_dropdown.disabled = busy
+        progress.visible = busy
+        generate_btn.update()
+        template_dropdown.update()
+        progress.update()
 
-            if only_in_ais:
-                print_warning(f'Только в списке АИС ({len(only_in_ais)}):')
-                for item in sorted(only_in_ais, key=int):
-                    print(f"   • {item}")
+    def run_generation() -> None:
+        selected = template_dropdown.value
+        if not selected:
+            print_warning(f'В папке {TEMPLATES_DIR} не найден шаблон')
+            set_busy(False)
+            return
 
-                sys.exit(1)
-
-    compare_mixed_lists(list_department_codes_from_excel,
-                        list_department_codes_from_ais)
-
-    # ═══════════════════════════════════════════════════════════════
-    #  7. Получение данных из АИС согласно выбранному шаблону и типу отдела
-    # ═══════════════════════════════════════════════════════════════
-
-    # Выполняем запрос для получения всех услуг связанных с отделом
-    try:
-        with engine.connect() as conn:
-            result = None
-            if template_type == 'municipal' and office_type_tuple[1] == 'mfc':
-                query = text('SELECT * FROM "mes"."mdm_appeals_municipal"')
-                result = conn.execute(query)
-            else:
-                query, params = db_get_data_from_ais(
-                    template_type, office_type_tuple[1])
-                result = conn.execute(query, params)
-
-            rows = result.fetchall()
-
-            for row in rows:
-                code = str(row[0])
-                if code not in dict_data_from_ais:
-                    dict_data_from_ais[code] = []
-                dict_data_from_ais[code].append(row)
-
-            print_success(f'Данных из АИС для заполнения шаблона получены')
-    except Exception as e:
-        print_error(
-            f'Ошибка при выполнении запроса для получения данных для заполнения шаблона: {e}')
-        sys.exit(1)
-
-    # ═══════════════════════════════════════════════════════════════
-    #  8. Запись полученных данных из АИС в шаблон
-    # ═══════════════════════════════════════════════════════════════
-
-    # Создание копии для дальнейшего изменения
-    source_workbook = xlrd.open_workbook(excel_path, formatting_info=True)
-    source_workbook_copy = copy(source_workbook)
-
-    # Цикл по отделам
-    for code in list_department_codes_from_excel:
-        sheet_index = list_department_codes_from_excel.index(code)
-        sheet = source_workbook_copy.get_sheet(sheet_index)
-
-        if code not in list(dict_data_from_ais.keys()):
-            continue
-        else:
-            services = dict_data_from_ais[code]
-
-        start_row = 6
-        numberOfConsultations = 0
-
-        # Цикл по услугам
-        for service in services:
-            start_row += 1
-            start_col = 6
-
-            # Получаем количество консультаций (последний элемент)
-            consultations = service[-1]
-            if isinstance(consultations, (int, float)):
-                numberOfConsultations += consultations
-            elif isinstance(consultations, str):
-                try:
-                    numberOfConsultations += float(consultations)
-                except:
-                    pass
-
-            # Цикл по значениям, которые записываются в шаблон
-            for idx, item in enumerate(service[3:]):
-                if idx < len(service[3:]) - 1:
-                    write_to_sheet_cell(sheet, start_row, start_col, item)
-                    start_col += 1
-
-        # Добавление суммы консультаций в поле "Общее количество консультаций/обращений"
-        total_row = start_row + 1
-        write_to_sheet_cell(sheet, total_row, 18, numberOfConsultations)
-
-    print_success(f'Процесс заполнения завершён успешно')
-
-    # ═══════════════════════════════════════════════════════════════
-    #  9. Проверка/создание папки files
-    # ═══════════════════════════════════════════════════════════════
-
-    # Проверка на папку files
-    if files_path.is_dir():
-        print_success(f"Найдена папка \"{FILES_DIR}\"")
-    else:
-        print_warning(f"Папка \"{FILES_DIR}\" не найдена")
+        print_section('Формирование отчёта')
         try:
-            files_path.mkdir(parents=True, exist_ok=True)
-            print_success(f"Создана папка \"{FILES_DIR}\"")
-        except OSError as e:
-            print_error(f"Не удалось создать папку {FILES_DIR}: {e}")
-            sys.exit(1)
+            generate_report(selected)
+        except ReportGenerationError:
+            print_error('Формирование отчёта остановлено')
+        except Exception as e:
+            print_error(f'Непредвиденная ошибка: {e}')
+        finally:
+            set_busy(False)
 
-    # ═══════════════════════════════════════════════════════════════
-    #  10. Сохранение конечного файла
-    # ═══════════════════════════════════════════════════════════════
+    def on_generate(e: ft.ControlEvent) -> None:
+        refresh_templates()
+        if not template_dropdown.value:
+            print_warning(f'В папке {TEMPLATES_DIR} не найдено ни одного .xls файла')
+            return
+        set_busy(True)
+        page.run_thread(run_generation)
 
-    # Получаем текущую дату
-    today = date.today()
+    generate_btn.on_click = on_generate
+    template_dropdown.on_focus = lambda e: refresh_templates()
 
-    # Сохраняем копию шаблона в которой было произведено заполнение полей
-    name_file = f'{template_type}_subject_{office_type_tuple[0]}_{today.strftime("%d_%m_%Y")}.xls'
+    toolbar = ft.Container(
+        padding=ft.Padding.symmetric(horizontal=24, vertical=16),
+        bgcolor='#FFFFFF',
+        border=ft.Border.only(bottom=ft.BorderSide(1, '#E2E8F0')),
+        content=ft.Row(
+            spacing=12,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                template_dropdown,
+                progress,
+                generate_btn,
+            ],
+        ),
+    )
 
-    try:
-        source_workbook_copy.save(
-            f'{FILES_DIR}/{name_file}')
-        print_success(
-            f"Файл успешно сохранён в папку \"{FILES_DIR}\" с именем {name_file}")
-    except Exception as e:
-        print_error(f"Ошибка при сохранении файла: {e}")
+    logs_panel = ft.Container(
+        expand=True,
+        padding=ft.Padding.symmetric(horizontal=24, vertical=16),
+        content=ft.Column(
+            expand=True,
+            spacing=8,
+            controls=[
+                ft.Row(
+                    spacing=8,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        ft.Icon(ft.Icons.TERMINAL, size=18, color='#4B5563'),
+                        ft.Text(
+                            'Журнал выполнения',
+                            size=14,
+                            weight=ft.FontWeight.W_600,
+                            color='#1F2937',
+                        ),
+                    ],
+                ),
+                ft.Container(
+                    expand=True,
+                    bgcolor=LOG_BG,
+                    border_radius=10,
+                    clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                    content=log_view,
+                ),
+            ],
+        ),
+    )
+
+    page.add(
+        ft.Column(
+            expand=True,
+            spacing=0,
+            controls=[header, toolbar, logs_panel],
+        )
+    )
+
+    refresh_templates()
+    print_info(f'Рабочая папка приложения: {base_path}')
+    print_info(f'Шаблоны: {templates_path}')
+    print_info(f'Готовые отчёты: {files_path}')
+    if not list_templates():
+        print_warning(f'В папке {TEMPLATES_DIR} не найдено ни одного .xls файла')
+
+    def on_disconnect(e):
+        unsubscribe(append_log)
+
+    page.on_disconnect = on_disconnect
 
 
-if __name__ == "__main__":
-    main()
-
-input("Нажмите Enter, чтобы выйти...")
+if __name__ == '__main__':
+    ft.run(main, assets_dir='assets')
